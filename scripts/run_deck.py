@@ -105,6 +105,14 @@ def main():
              "-o", os.path.join(args.out, "result.json")], ok_codes=(0,))
     steps["result"] = r["ok"]
 
+    # 6. result contract check (baseline + output_contract + artifact paths)
+    r = run([os.path.join(HERE, "check_result.py"), "--result",
+             os.path.join(args.out, "result.json"), "--case", args.case,
+             "--base", args.out], ok_codes=(0, 1))
+    steps["result_check"] = r["ok"]
+    if not r["ok"]:
+        limitations.append("result contract check failed: %s" % r["stdout"][-400:])
+
     summary = {"status": "complete" if all(steps.get(k) for k in ("build", "result")) else "partial",
                "steps": steps, "limitations": limitations,
                "deck": deck if os.path.isfile(deck) else None,
