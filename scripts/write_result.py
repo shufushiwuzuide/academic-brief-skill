@@ -167,6 +167,7 @@ def main():
         result["uncertainty"].append("no output_contract found in case.json; standard fields only")
 
     result["output_contract"] = contract
+    null_reasons = {}
     if isinstance(contract, dict):
         for name, spec in contract.items():
             if name in ("case_id",) or name in result:
@@ -175,14 +176,18 @@ def main():
             if value is not None:
                 result[name] = value
             else:
-                result[name] = spec
-                result["uncertainty"].append(
-                    "output_contract field '%s' not mapped to a computed artifact; kept spec" % name)
+                result[name] = None
+                null_reasons[name] = "output_contract field '%s' not mapped to a computed artifact" % name
     elif isinstance(contract, list):
         for name in contract:
             if isinstance(name, str) and name != "case_id" and name not in result:
                 value = infer_contract_value(name, result)
                 result[name] = value if value is not None else None
+                if value is None:
+                    null_reasons[name] = "output_contract field '%s' not mapped to a computed artifact" % name
+    if null_reasons:
+        result["null_reasons"] = null_reasons
+        result["uncertainty"].extend(null_reasons.values())
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
