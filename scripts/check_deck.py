@@ -12,6 +12,8 @@ import sys
 
 SCHEMA = "source-bound-academic-presentation/1.0"
 NUMBER_RE = re.compile(r"[0-9][0-9,]*(\.[0-9]+)?([eE][+-]?[0-9]+)?")
+FIGREF_RE = re.compile(r"(?:Fig(?:ure)?\.?\s*(\d+[a-zA-Z]?)|图\s*(\d+[a-zA-Z]?))", re.IGNORECASE)
+TBLREF_RE = re.compile(r"(?:Table\.?\s*(\d+[a-zA-Z]?)|表\s*(\d+[a-zA-Z]?))", re.IGNORECASE)
 
 
 def has_number(s):
@@ -22,12 +24,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--paper", default=None, help="paper.json from parse_paper.py for figure/table citation cross-check")
     args = ap.parse_args()
 
     with open(args.model, "r", encoding="utf-8-sig") as f:
         m = json.load(f)
 
     errors, warnings = [], []
+    paper = None
+    if args.paper:
+        try:
+            with open(args.paper, "r", encoding="utf-8-sig") as f:
+                paper = json.load(f)
+        except Exception as e:
+            warnings.append("paper not readable for citation cross-check: %s" % e)
+            paper = None
+    fig_ids = {str(f.get("id")) for f in (paper or {}).get("figures", []) if f.get("id")} if paper else None
+    tbl_ids = {str(t.get("id")) for t in (paper or {}).get("tables", []) if t.get("id")} if paper else None
     if m.get("schema") != SCHEMA:
         errors.append("schema must be %s, got %s" % (SCHEMA, m.get("schema")))
     if not m.get("title"):
@@ -117,6 +130,22 @@ def main():
                 errors.append("%s: notes repeat a supporting claim verbatim" % sid)
         if not note_text.strip():
             warnings.append("%s: notes empty" % sid)
+
+        # figure/table citation cross-check against the parsed paper
+        if fig_ids is not None or tbl_ids is not None:
+            cited_text = " ".join([
+                str((s.get("claim_evidence") or {}).get("locator") or ""),
+                str(s.get("claim") or ""),
+                " ".join(str((c.get("evidence") or {}).get("locator") or "") for c in (s.get("claims") or [])),
+            ])
+            for m in FIGREF_RE.finditer(cited_text):
+                n = m.group(1) or m.group(2)
+                if n and fig_ids is not None and n not in fig_ids:
+                    warnings.append("%s: cites Fig %s not found in paper figure list" % (sid, n))
+            for m in TBLREF_RE.finditer(cited_text):
+                n = m.group(1) or m.group(2)
+                if n and tbl_ids is not None and n not in tbl_ids:
+                    warnings.append("%s: cites Table %s not found in paper table list" % (sid, n))
 
     report = {"status": "pass" if not errors else "fail",
               "errors": errors, "warnings": warnings,
