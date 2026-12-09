@@ -55,13 +55,18 @@ python3 "$SKILL/scripts/make_brief.py" --case /input/case.json \
 `paper.json` 有章节、图/表编号+页码+图注、逐字数字。读 `brief.json`，按 `references/audience_adaptation.md`
 填 `goal.statement`/`goal.checkable`/`audience.concerns`/`audience.likely_questions`。
 
-### Step 2 — 定主线骨架，写 deck-model.json（你的核心工作）
+### Step 2 — 复制大纲模板并就地填写（你的核心工作）
 
-先按 `references/main_narrative.md` 写主线：研究问题 → 缺口 → 方法 → 决定性证据 → 结论 → 局限；再按
-`assets/deck_model.schema.json` 写 `/app/work/deck-model.json`：`goal`、`audience`、`narrative_arc`、
-`duration_minutes`、`constraints`、`qa_appendix`、`slides[]`（每页 `role`/`title`/`claim`/
-`evidence_strength`/`claim_evidence`/`claims[]`/`table`/`assets`/`qa[]`/`notes`）。参考
-`references/narrative_planning.md`、`references/qna_preparation.md`。
+```bash
+cp "$SKILL/assets/outline-template.json" /app/work/deck-model.json
+```
+
+先按 `references/main_narrative.md` 定主线：研究问题 → 缺口 → 方法 → 决定性证据 → 结论 → 局限；再把
+`outline-template.json` 每个空字段**逐项填实**：`title`、`goal`（statement+checkable，必填）、`audience`
+（type+concerns+likely_questions，必填）、`narrative_arc`、`duration_minutes`、`constraints`、
+`qa_appendix`、`slides[]`（每页 `role`/`title`/`claim`/`evidence_strength`/`claim_evidence`/`claims[]`/
+`table`/`assets`/`qa[]`/`notes`）。不要从零手写，直接在模板骨架上改。参考 `references/narrative_planning.md`、
+`references/qna_preparation.md`、`references/audience_adaptation.md`。
 
 - 要求**编辑/适配已有 deck**：把起始 deck 当 `--start` 传入（见 Step 3），模型写明要改/保留的页；增删页用
   `edit_deck.py` 或改模型后重跑。
